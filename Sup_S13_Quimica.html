@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Simulador ECOEMS: Combustión, Estequiometría y Óxidos</title>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    @font-face {
+      font-family: 'Mogena';
+      src: url('https://fonts.cdnfonts.com/s/91216/MogenaRegular-8Mzx3.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #4c1d95 35%, #831843 70%, #020617 100%);
+      --card-bg: rgba(15, 23, 42, 0.90);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+
+      --neon-lime: #e879f9;
+      --pastel-lime: rgba(232, 121, 249, 0.15);
+      --neon-emerald: #c084fc;
+      --pastel-emerald: rgba(192, 132, 252, 0.15);
+      --neon-cyan: #f472b6;
+      --pastel-cyan: rgba(244, 114, 182, 0.15);
+      --neon-green: #22c55e;
+      --pastel-green: rgba(34, 197, 94, 0.2);
+      --neon-red: #ef4444;
+      --pastel-red: rgba(239, 68, 68, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Mogena', 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(6px, 1.5vw, 20px);
+    }
+
+    .quiz-container {
+      background: var(--card-bg);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      width: 100%;
+      max-width: 1250px;
+      min-height: min(94vh, 900px);
+      border-radius: clamp(16px, 2.5vw, 28px);
+      border: clamp(2px, 0.3vw, 3px) solid var(--neon-lime);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(232, 121, 249, 0.3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      margin: auto;
+      position: relative;
+    }
+
+    .progress-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: clamp(12px, 2vw, 20px) clamp(16px, 3vw, 36px);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: clamp(2px, 0.3vw, 3px) solid var(--neon-lime);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .progress-info {
+      display: flex;
+      gap: clamp(10px, 2.5vw, 24px);
+      flex-wrap: wrap;
+      font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+      color: var(--neon-lime);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-shadow: 0 0 10px rgba(232, 121, 249, 0.4);
+    }
+
+    .shortcut-hint {
+      font-size: 0.8rem;
+      color: #f5d0fe;
+      font-weight: 600;
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      .shortcut-hint {
+        display: inline-block;
+      }
+    }
+
+    .top-brand-logo img {
+      height: clamp(34px, 5vw, 68px);
+      width: auto;
+      object-fit: contain;
+      filter: contrast(1.15) drop-shadow(0 0 10px rgba(232, 121, 249, 0.5));
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .top-brand-logo img:hover {
+      transform: scale(1.1) rotate(-2deg);
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: clamp(10px, 1.1vw, 15px);
+      background-color: rgba(30, 41, 59, 0.8);
+      border-radius: 30px;
+      overflow: hidden;
+      border: 1.5px solid rgba(232, 121, 249, 0.4);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 5%;
+      background: linear-gradient(90deg, var(--neon-lime), var(--neon-emerald), var(--neon-cyan));
+      border-radius: 30px;
+      box-shadow: 0 0 15px var(--neon-lime);
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .quiz-body {
+      padding: clamp(16px, 2.5vw, 36px);
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 1150px;
+      margin: 0 auto;
+      width: 100%;
+      overflow-y: auto;
+    }
+
+    .question-topic {
+      align-self: flex-start;
+      font-size: clamp(0.75rem, 0.9vw, 0.9rem);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 6px clamp(12px, 1.5vw, 18px);
+      border-radius: 30px;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      font-weight: 900;
+      margin-bottom: clamp(10px, 1.5vw, 18px);
+      box-shadow: 0 0 15px rgba(232, 121, 249, 0.4);
+    }
+
+    .question-text {
+      font-size: clamp(1.05rem, 1.5vw, 1.45rem);
+      line-height: 1.45;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: clamp(16px, 2vw, 24px);
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: clamp(10px, 1.3vw, 16px);
+      margin-bottom: clamp(16px, 2vw, 22px);
+    }
+
+    .option-btn {
+      background: rgba(30, 41, 59, 0.6);
+      border: clamp(2px, 0.25vw, 3px) solid rgba(232, 121, 249, 0.35);
+      border-radius: clamp(14px, 1.5vw, 18px);
+      padding: clamp(12px, 1.4vw, 16px) clamp(14px, 1.6vw, 18px);
+      text-align: left;
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color: var(--text-main);
+      font-weight: 600;
+      line-height: 1.35;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      min-height: 56px;
+      position: relative;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--neon-lime);
+      background-color: var(--pastel-lime);
+      transform: translateY(-3px) scale(1.01);
+      box-shadow: 0 8px 20px rgba(232, 121, 249, 0.3);
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .option-btn.selected {
+      border-color: var(--neon-lime);
+      background-color: var(--pastel-lime);
+      color: #f5d0fe;
+      box-shadow: 0 0 20px rgba(232, 121, 249, 0.5);
+      transform: scale(1.01);
+    }
+
+    .option-prefix {
+      font-weight: 900;
+      margin-right: 12px;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      width: clamp(34px, 3.2vw, 40px);
+      height: clamp(34px, 3.2vw, 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: clamp(0.85rem, 1vw, 1rem);
+      color: #0f172a;
+      border: 2px solid var(--neon-lime);
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .option-btn.selected .option-prefix {
+      background: var(--neon-lime);
+      border-color: #ffffff;
+      color: #0f172a;
+      transform: rotate(360deg);
+    }
+
+    .option-btn.correct {
+      background-color: var(--pastel-green) !important;
+      border-color: var(--neon-green) !important;
+      color: #86efac !important;
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.5) !important;
+      animation: popSuccess 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .option-btn.correct .option-prefix {
+      background: var(--neon-green);
+      border-color: var(--neon-green);
+      color: #0f172a;
+    }
+
+    .option-btn.incorrect {
+      background-color: var(--pastel-red) !important;
+      border-color: var(--neon-red) !important;
+      color: #fca5a5 !important;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.5) !important;
+      animation: shakeError 0.35s ease-in-out;
+    }
+    .option-btn.incorrect .option-prefix {
+      background: var(--neon-red);
+      border-color: var(--neon-red);
+      color: #ffffff;
+    }
+
+    .feedback-panel {
+      padding: clamp(14px, 1.8vw, 20px);
+      border-radius: clamp(14px, 1.5vw, 18px);
+      margin-bottom: clamp(14px, 1.8vw, 20px);
+      display: none;
+      animation: slideUp 0.3s ease;
+      line-height: 1.5;
+      font-size: clamp(0.9rem, 1.05vw, 1rem);
+    }
+
+    .feedback-panel.success {
+      background-color: rgba(34, 197, 94, 0.15);
+      border: clamp(2px, 0.25vw, 3px) solid var(--neon-green);
+      color: #dcfce7;
+    }
+
+    .feedback-panel.error {
+      background-color: rgba(239, 68, 68, 0.15);
+      border: clamp(2px, 0.25vw, 3px) solid var(--neon-red);
+      color: #ffe4e6;
+    }
+
+    .feedback-title {
+      font-weight: 900;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(1rem, 1.15vw, 1.15rem);
+    }
+
+    .quiz-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .action-btn {
+      padding: clamp(12px, 1.4vw, 16px) clamp(24px, 2.8vw, 34px);
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      font-weight: 800;
+      border: none;
+      border-radius: clamp(12px, 1.2vw, 16px);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      letter-spacing: 0.5px;
+      width: auto;
+      min-height: 48px;
+    }
+
+    .btn-check {
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(232, 121, 249, 0.4);
+    }
+    .btn-check:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.15);
+    }
+    .btn-check:disabled {
+      background: #1e293b;
+      color: #475569;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-next {
+      background: linear-gradient(135deg, var(--neon-emerald), var(--neon-cyan));
+      color: #0f172a;
+      display: none;
+      box-shadow: 0 6px 20px rgba(192, 132, 252, 0.4);
+    }
+    .btn-next:hover {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.15);
+    }
+
+    .result-screen {
+      display: none;
+      text-align: center;
+      padding: clamp(24px, 4vw, 50px) clamp(14px, 3vw, 24px);
+      margin: auto;
+      max-width: 800px;
+      animation: slideUp 0.4s ease;
+    }
+
+    .result-title {
+      font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+      color: var(--neon-lime);
+      font-weight: 900;
+      text-shadow: 0 0 15px rgba(232, 121, 249, 0.5);
+    }
+
+    .result-score {
+      font-size: clamp(3.5rem, 7vw, 5rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald), var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: clamp(10px, 1.8vw, 18px) 0;
+      filter: drop-shadow(0 0 15px rgba(232, 121, 249, 0.6));
+    }
+
+    .result-message {
+      font-size: clamp(1rem, 1.3vw, 1.2rem);
+      color: var(--text-main);
+      margin-bottom: clamp(20px, 2.8vw, 32px);
+      line-height: 1.5;
+      font-weight: 600;
+    }
+
+    .btn-restart {
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      padding: clamp(14px, 1.6vw, 18px) clamp(30px, 3.5vw, 44px);
+      font-size: clamp(1rem, 1.2vw, 1.15rem);
+      box-shadow: 0 8px 25px rgba(232, 121, 249, 0.5);
+    }
+    .btn-restart:hover {
+      transform: scale(1.06);
+      filter: brightness(1.15);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes popSuccess {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1.01); }
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    @media (max-width: 580px) {
+      .quiz-footer {
+        flex-direction: column;
+      }
+      .action-btn {
+        width: 100%;
+        text-align: center;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="quiz-container">
+  <div class="progress-header" id="progressHeader">
+    <div class="header-top">
+      <div class="progress-info">
+        <span id="questionCounter">Pregunta 1 de 20</span>
+        <span id="scoreCounter">Aciertos: 0</span>
+        <span class="shortcut-hint">💡 Usa las teclas [A, B, C, D] y [Enter]</span>
+      </div>
+      <div class="top-brand-logo">
+        <img src="Logo_MB.png" alt="Logo ECOEMS">
+      </div>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+  </div>
+
+  <div class="quiz-body" id="quizBody">
+    <span class="question-topic" id="topicBadge">Química</span>
+    <h2 class="question-text" id="questionText">Cargando reactivo...</h2>
+
+    <div class="options-grid" id="optionsContainer"></div>
+
+    <div class="feedback-panel" id="feedbackPanel">
+      <div class="feedback-title" id="feedbackTitle"></div>
+      <div id="feedbackText"></div>
+    </div>
+
+    <div class="quiz-footer">
+      <button class="action-btn btn-check" id="checkBtn" disabled>Comprobar respuesta</button>
+      <button class="action-btn btn-next" id="nextBtn">Siguiente pregunta ➔</button>
+    </div>
+  </div>
+
+  <div class="result-screen" id="resultScreen">
+    <h2 class="result-title" id="resultTitle">¡Evaluación Finalizada!</h2>
+    <div class="result-score" id="finalScore">0 / 20</div>
+    <p class="result-message" id="finalMessage">Mensaje de desempeño</p>
+    <button class="action-btn btn-restart" id="restartBtn">↻ Nuevo orden aleatorio</button>
+  </div>
+</div>
+
+<script>
+  var rawQuestions = [
+    {
+        "topic": "Estequiometría de Combustión (Masa-Masa)",
+        "question": "Dada la ecuación balanceada de la combustión completa del propano: $C_3H_8 + 5O_2 \\rightarrow 3CO_2 + 4H_2O$, si se queman completamente $88\\text{ g}$ de propano ($M_{C_3H_8} = 44\\text{ g/mol}$), ¿qué masa de agua ($M_{H_2O} = 18\\text{ g/mol}$) se produce?",
+        "options": [
+            "$72\\text{ g}$ de vapor de agua",
+            "$36\\text{ g}$ de vapor de agua",
+            "$144\\text{ g}$ de vapor de agua",
+            "$180\\text{ g}$ de vapor de agua"
+        ],
+        "answer": 2,
+        "explanation": "Moles de propano: $n_{C_3H_8} = \\frac{88\\text{ g}}{44\\text{ g/mol}} = 2\\text{ mol}$. Según la ecuación, $1\\text{ mol}$ de $C_3H_8$ produce $4\\text{ mol}$ de $H_2O$, por lo que se obtienen $2 \\times 4 = 8\\text{ mol}$ de $H_2O$. En masa: $8\\text{ mol} \\times 18\\text{ g/mol} = 144\\text{ g}$."
+    },
+    {
+        "topic": "Relación Estequiométrica Mol-Mol",
+        "question": "En la combustión del acetileno: $2C_2H_2 + 5O_2 \\rightarrow 4CO_2 + 2H_2O$, ¿cuántos moles de dióxido de carbono ($CO_2$) se generan a partir de la combustión completa de $4\\text{ moles}$ de acetileno ($C_2H_2$)?",
+        "options": [
+            "$8\\text{ moles}$ de $CO_2$",
+            "$4\\text{ moles}$ de $CO_2$",
+            "$10\\text{ moles}$ de $CO_2$",
+            "$2\\text{ moles}$ de $CO_2$"
+        ],
+        "answer": 0,
+        "explanation": "La relación estequiométrica indica que $2\\text{ mol}$ de $C_2H_2$ producen $4\\text{ mol}$ de $CO_2$ (proporción $1:2$). Por tanto, $4\\text{ mol}$ de $C_2H_2$ producen $4 \\times \\frac{4}{2} = 8\\text{ mol}$ de $CO_2$."
+    },
+    {
+        "topic": "Combustión Completa",
+        "question": "¿Cuáles son los dos productos característicos de la combustión completa de cualquier hidrocarburo en presencia de exceso de oxígeno ($O_2$)?",
+        "options": [
+            "Monóxido de carbono ($CO$) e hidrógeno molecular ($H_2$)",
+            "Carbono elemental sólido ($C$) y peróxido de hidrógeno ($H_2O_2$)",
+            "Ácido carbónico acuoso ($H_2CO_3$) y oxígeno triatómico ($O_3$)",
+            "Dióxido de carbono ($CO_2$) y vapor de agua ($H_2O$)"
+        ],
+        "answer": 3,
+        "explanation": "Cuando hay suficiente oxígeno, todo el carbono del hidrocarburo se oxida hasta su máximo estado ($CO_2$) y todo el hidrógeno forma agua ($H_2O$)."
+    },
+    {
+        "topic": "Estequiometría de Óxidos No Metálicos",
+        "question": "Considere la reacción de combustión del azufre: $S + O_2 \\rightarrow SO_2$. Si reaccionan $64\\text{ g}$ de azufre ($M_S = 32\\text{ g/mol}$) con suficiente oxígeno, ¿cuántos gramos de dióxido de azufre ($M_{SO_2} = 64\\text{ g/mol}$) se forman?",
+        "options": [
+            "$64\\text{ g}$ de gas $SO_2$",
+            "$128\\text{ g}$ de gas $SO_2$",
+            "$32\\text{ g}$ de gas $SO_2$",
+            "$96\\text{ g}$ de gas $SO_2$"
+        ],
+        "answer": 1,
+        "explanation": "Moles de azufre: $n_S = \\frac{64\\text{ g}}{32\\text{ g/mol}} = 2\\text{ mol}$. Como la relación molar $S:SO_2$ es $1:1$, se producen $2\\text{ mol}$ de $SO_2$, equivalentes a $2\\text{ mol} \\times 64\\text{ g/mol} = 128\\text{ g}$."
+    },
+    {
+        "topic": "Coeficientes Estequiométricos",
+        "question": "En la ecuación balanceada del butano: $2C_4H_{10} + 13O_2 \\rightarrow 8CO_2 + 10H_2O$, ¿cuántos moles de oxígeno ($O_2$) se requieren para quemar exactamente $1\\text{ mol}$ de butano ($C_4H_{10}$)?",
+        "options": [
+            "$6.5\\text{ moles}$ de $O_2$",
+            "$13.0\\text{ moles}$ de $O_2$",
+            "$8.0\\text{ moles}$ de $O_2$",
+            "$5.0\\text{ moles}$ de $O_2$"
+        ],
+        "answer": 0,
+        "explanation": "De la ecuación, $2\\text{ mol}$ de $C_4H_{10}$ consumen $13\\text{ mol}$ de $O_2$. Dividiendo entre $2$: $1\\text{ mol}$ de $C_4H_{10}$ requiere $\\frac{13}{2} = 6.5\\text{ mol}$ de $O_2$."
+    },
+    {
+        "topic": "Cálculo Masa-Masa en Combustión",
+        "question": "Si se queman $92\\text{ g}$ de etanol ($M_{C_2H_5OH} = 46\\text{ g/mol}$) según la ecuación $C_2H_5OH + 3O_2 \\rightarrow 2CO_2 + 3H_2O$, ¿qué masa de dióxido de carbono ($M_{CO_2} = 44\\text{ g/mol}$) se libera a la atmósfera?",
+        "options": [
+            "$88\\text{ g}$ de gas $CO_2$",
+            "$44\\text{ g}$ de gas $CO_2$",
+            "$132\\text{ g}$ de gas $CO_2$",
+            "$176\\text{ g}$ de gas $CO_2$"
+        ],
+        "answer": 3,
+        "explanation": "Moles de etanol: $n = \\frac{92\\text{ g}}{46\\text{ g/mol}} = 2\\text{ mol}$. Cada mol de etanol genera $2\\text{ mol}$ de $CO_2$, por lo que se producen $2 \\times 2 = 4\\text{ mol}$ de $CO_2$. En gramos: $4\\text{ mol} \\times 44\\text{ g/mol} = 176\\text{ g}$."
+    },
+    {
+        "topic": "Ley de Conservación de la Masa",
+        "question": "¿Por qué es indispensable balancear una ecuación química antes de realizar cualquier cálculo estequiométrico de masas o moles?",
+        "options": [
+            "Porque determina el color, la densidad y el estado de agregación de los productos.",
+            "Porque iguala las masas molares expresadas en gramos por mol de los reactivos.",
+            "Porque cumple la conservación de la masa y fija las proporciones molares exactas.",
+            "Porque señala la temperatura mínima necesaria para iniciar la reacción química."
+        ],
+        "answer": 2,
+        "explanation": "Los coeficientes de una ecuación balanceada proporcionan los factores de conversión molar indispensables para relacionar cuantitativamente las sustancias que reaccionan y se producen."
+    },
+    {
+        "topic": "Proporciones Molares",
+        "question": "En la combustión del metanol: $2CH_3OH + 3O_2 \\rightarrow 2CO_2 + 4H_2O$, si se obtienen $10\\text{ moles}$ de agua ($H_2O$), ¿cuántos moles de oxígeno ($O_2$) se consumieron?",
+        "options": [
+            "$15.0\\text{ moles}$ de $O_2$",
+            "$7.5\\text{ moles}$ de $O_2$",
+            "$5.0\\text{ moles}$ de $O_2$",
+            "$10.0\\text{ moles}$ de $O_2$"
+        ],
+        "answer": 1,
+        "explanation": "Según los coeficientes, $3\\text{ mol}$ de $O_2$ producen $4\\text{ mol}$ de $H_2O$. Para obtener $10\\text{ mol}$ de $H_2O$: $n_{O_2} = 10\\text{ mol } H_2O \\times \\frac{3\\text{ mol } O_2}{4\\text{ mol } H_2O} = 7.5\\text{ mol}$."
+    },
+    {
+        "topic": "Combustión Incompleta",
+        "question": "¿Qué sucede cuando un combustible fósil se quema en un recinto con ventilación deficiente (combustión incompleta)?",
+        "options": [
+            "Se libera exclusivamente oxígeno diatómico puro y vapor de agua condensado.",
+            "La reacción química absorbe calor ambiental y reduce la temperatura del recinto.",
+            "Se sintetizan hidróxidos metálicos alcalinos totalmente solubles en agua líquida.",
+            "Se produce monóxido de carbono ($CO$) tóxico junto con partículas de hollín ($C$)."
+        ],
+        "answer": 3,
+        "explanation": "La escasez de $O_2$ impide la oxidación total del carbono hasta $CO_2$, generando $CO$ y residuos carbonosos sólidos."
+    },
+    {
+        "topic": "Estequiometría Masa-Mol",
+        "question": "Para la reacción de oxidación del hierro: $4Fe + 3O_2 \\rightarrow 2Fe_2O_3$, si se dispone de $112\\text{ g}$ de hierro ($M_{Fe} = 56\\text{ g/mol}$), ¿cuántos moles de óxido de hierro (III) ($Fe_2O_3$) se pueden formar?",
+        "options": [
+            "$1.0\\text{ mol}$ de $Fe_2O_3$",
+            "$2.0\\text{ moles}$ de $Fe_2O_3$",
+            "$4.0\\text{ moles}$ de $Fe_2O_3$",
+            "$0.5\\text{ moles}$ de $Fe_2O_3$"
+        ],
+        "answer": 0,
+        "explanation": "Moles de hierro: $n_{Fe} = \\frac{112\\text{ g}}{56\\text{ g/mol}} = 2\\text{ mol}$. La relación molar es $4\\text{ mol } Fe : 2\\text{ mol } Fe_2O_3$ (es decir, $2:1$), por lo que $2\\text{ mol}$ de $Fe$ producen $1.0\\text{ mol}$ de $Fe_2O_3$."
+    },
+    {
+        "topic": "Identificación de Óxidos Básicos",
+        "question": "¿Cuál de las siguientes parejas de compuestos está conformada exclusivamente por óxidos básicos?",
+        "options": [
+            "$NO_2$ y $CO_2$ (óxidos covalentes)",
+            "$SO_2$ y $CaO$ (mezcla de óxidos)",
+            "$K_2O$ y $BaO$ (óxidos metálicos)",
+            "$P_2O_5$ y $Li_2O$ (mezcla binaria)"
+        ],
+        "answer": 2,
+        "explanation": "Los óxidos básicos resultan de combinar un metal con oxígeno. Tanto el potasio ($K$) como el bario ($Ba$) son metales, por lo que $K_2O$ y $BaO$ son óxidos básicos."
+    },
+    {
+        "topic": "Hidratación de Óxidos Básicos",
+        "question": "Cuando el óxido de potasio ($K_2O$) entra en contacto con agua ($H_2O$), ocurre una reacción de síntesis. ¿Cuál es la ecuación balanceada que representa correctamente este proceso?",
+        "options": [
+            "$K_2O + H_2O \\rightarrow K_2H_2 + O_2$",
+            "$K_2O + H_2O \\rightarrow 2KOH$",
+            "$K_2O + H_2O \\rightarrow H_2KO_2$",
+            "$K_2O + H_2O \\rightarrow 2KH + O_2$"
+        ],
+        "answer": 1,
+        "explanation": "Todo óxido básico al reaccionar con agua produce su hidróxido correspondiente: $K_2O + H_2O \\rightarrow 2KOH$ (hidróxido de potasio)."
+    },
+    {
+        "topic": "Clasificación de Óxidos",
+        "question": "¿Cuál es la diferencia fundamental en la composición química entre un óxido básico y un óxido ácido (anhídrido)?",
+        "options": [
+            "El óxido básico contiene hidrógeno activo y el óxido ácido carece de oxígeno.",
+            "El óxido básico siempre es gaseoso y el óxido ácido siempre es un sólido metálico.",
+            "El óxido básico libera hidronios en agua y el óxido ácido forma sales neutras.",
+            "El óxido básico une un metal con oxígeno y el óxido ácido une un no metal con oxígeno."
+        ],
+        "answer": 3,
+        "explanation": "La clasificación química de los óxidos depende de la naturaleza metálica o no metálica del elemento combinado con el oxígeno."
+    },
+    {
+        "topic": "Formación de Óxidos Metálicos",
+        "question": "El litio ($Li$, metal alcalino del grupo 1) reacciona con el oxígeno del aire para formar un óxido básico. ¿Cuál es la ecuación química balanceada para la formación de dicho óxido?",
+        "options": [
+            "$4Li + O_2 \\rightarrow 2Li_2O$",
+            "$2Li + O_2 \\rightarrow 2LiO$",
+            "$Li + O_2 \\rightarrow LiO_2$",
+            "$2Li + 3O_2 \\rightarrow Li_2O_3$"
+        ],
+        "answer": 0,
+        "explanation": "El litio tiene número de oxidación $+1$ y el oxígeno $-2$, por lo que la fórmula del óxido de litio es $Li_2O$. Al balancear la ecuación con $O_2$ diatómico se obtiene $4Li + O_2 \\rightarrow 2Li_2O$."
+    },
+    {
+        "topic": "Propiedades Alcalinas e Indicadores",
+        "question": "Un estudiante disuelve una pequeña cantidad de óxido de bario ($BaO$) en agua destilada y posteriormente agrega unas gotas de indicador fenolftaleína, observando que la disolución adquiere un color rosa intenso característico de un medio alcalino. ¿Qué compuesto se formó en el agua?",
+        "options": [
+            "Ácido bárico acuoso ($H_2BaO_2$)",
+            "Hidruro de bario sólido ($BaH_2$)",
+            "Hidróxido de bario ($Ba(OH)_2$)",
+            "Carbonato de bario ($BaCO_3$)"
+        ],
+        "answer": 2,
+        "explanation": "La reacción $BaO + H_2O \\rightarrow Ba(OH)_2$ genera hidróxido de bario, una base fuerte que alcaliniza el medio y hace virar la fenolftaleína a rosa."
+    },
+    {
+        "topic": "Óxidos Ácidos vs. Básicos",
+        "question": "Identifique cuál de los siguientes compuestos NO es un óxido básico debido a que está constituido por un elemento no metálico unido al oxígeno:",
+        "options": [
+            "Óxido de hierro (II) ($FeO$)",
+            "Pentóxido de dinitrógeno ($N_2O_5$)",
+            "Óxido de cobre (I) ($Cu_2O$)",
+            "Óxido de zinc metálico ($ZnO$)"
+        ],
+        "answer": 1,
+        "explanation": "El nitrógeno ($N$) es un elemento no metálico; por lo tanto, el pentóxido de dinitrógeno ($N_2O_5$) es un óxido ácido (anhídrido nítrico), mientras que $FeO$, $Cu_2O$ y $ZnO$ son óxidos metálicos (básicos)."
+    },
+    {
+        "topic": "Síntesis de Hidróxidos",
+        "question": "La leche de magnesia es una suspensión utilizada como antiácido estomacal cuyo principio activo es el hidróxido de magnesio, $Mg(OH)_2$. ¿A partir de qué par de reactivos se sintetiza directamente este compuesto?",
+        "options": [
+            "Magnesio y dióxido de carbono ($Mg + CO_2$)",
+            "Óxido de magnesio y oxígeno ($MgO + O_2$)",
+            "Hidruro de magnesio y nitrógeno ($MgH_2 + N_2$)",
+            "Óxido de magnesio y agua ($MgO + H_2O$)"
+        ],
+        "answer": 3,
+        "explanation": "La hidratación del óxido básico correspondiente ($MgO$) produce el hidróxido metálico: $MgO + H_2O \\rightarrow Mg(OH)_2$."
+    },
+    {
+        "topic": "Estequiometría de Hidróxidos",
+        "question": "Se hacen reaccionar completamente $3\\text{ moles}$ de óxido de sodio ($Na_2O$) con exceso de agua según la ecuación: $Na_2O + H_2O \\rightarrow 2NaOH$. ¿Cuántos moles de hidróxido de sodio ($NaOH$) se producen?",
+        "options": [
+            "$6.0\\text{ moles}$ de $NaOH$",
+            "$1.5\\text{ moles}$ de $NaOH$",
+            "$3.0\\text{ moles}$ de $NaOH$",
+            "$4.0\\text{ moles}$ de $NaOH$"
+        ],
+        "answer": 0,
+        "explanation": "La relación estequiométrica entre $Na_2O$ y $NaOH$ es $1:2$. Por lo tanto, $3\\text{ mol}$ de $Na_2O$ generan $3 \\times 2 = 6.0\\text{ mol}$ de $NaOH$."
+    },
+    {
+        "topic": "Grupo Funcional Hidroxilo",
+        "question": "¿Qué grupo funcional químico caracteriza a todos los productos obtenidos al hacer reaccionar un óxido básico con agua?",
+        "options": [
+            "Grupo carboxilo ($-COOH$)",
+            "Ion hidronio ($H_3O^+$)",
+            "Ion hidroxilo ($OH^-$)",
+            "Grupo carbonilo ($-CO-$)"
+        ],
+        "answer": 2,
+        "explanation": "La reacción de un óxido metálico con agua forma un hidróxido metálico, cuya estructura química contiene cationes metálicos unidos a aniones hidroxilo ($OH^-$)."
+    },
+    {
+        "topic": "Cálculo de Masa en Hidróxidos",
+        "question": "Si se dispone de $112\\text{ g}$ de óxido de calcio ($M_{CaO} = 56\\text{ g/mol}$) y se hacen reaccionar completamente con agua mediante la ecuación $CaO + H_2O \\rightarrow Ca(OH)_2$, ¿qué masa de hidróxido de calcio ($M_{Ca(OH)_2} = 74\\text{ g/mol}$) se obtiene?",
+        "options": [
+            "$74\\text{ g}$ de $Ca(OH)_2$",
+            "$148\\text{ g}$ de $Ca(OH)_2$",
+            "$112\\text{ g}$ de $Ca(OH)_2$",
+            "$37\\text{ g}$ de $Ca(OH)_2$"
+        ],
+        "answer": 1,
+        "explanation": "Moles de $CaO$: $n = \\frac{112\\text{ g}}{56\\text{ g/mol}} = 2\\text{ mol}$. Dado que la relación molar $CaO : Ca(OH)_2$ es $1:1$, se obtienen $2\\text{ mol}$ de $Ca(OH)_2$, lo que equivale a $2\\text{ mol} \\times 74\\text{ g/mol} = 148\\text{ g}$."
+    }
+];
+
+  var questions = [];
+  var currentQuestionIndex = 0;
+  var selectedOptionIndex = null;
+  var score = 0;
+
+  var prefixes = ["A", "B", "C", "D"];
+
+  var questionCounter = document.getElementById("questionCounter");
+  var scoreCounter = document.getElementById("scoreCounter");
+  var progressBar = document.getElementById("progressBar");
+  var topicBadge = document.getElementById("topicBadge");
+  var questionText = document.getElementById("questionText");
+  var optionsContainer = document.getElementById("optionsContainer");
+  var feedbackPanel = document.getElementById("feedbackPanel");
+  var feedbackTitle = document.getElementById("feedbackTitle");
+  var feedbackText = document.getElementById("feedbackText");
+  var checkBtn = document.getElementById("checkBtn");
+  var nextBtn = document.getElementById("nextBtn");
+  var quizBody = document.getElementById("quizBody");
+  var progressHeader = document.getElementById("progressHeader");
+  var resultScreen = document.getElementById("resultScreen");
+  var finalScore = document.getElementById("finalScore");
+  var finalMessage = document.getElementById("finalMessage");
+  var resultTitle = document.getElementById("resultTitle");
+  var restartBtn = document.getElementById("restartBtn");
+
+  function renderMath(elements) {
+    if (window.MathJax && window.MathJax.typesetPromise) {
+      window.MathJax.typesetPromise(elements).catch(function(err) { console.log(err); });
+    }
+  }
+
+  function shuffleArray(array) {
+    var shuffled = array.slice();
+    for (var i = shuffled.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = shuffled[i];
+      shuffled[i] = shuffled[j];
+      shuffled[j] = temp;
+    }
+    return shuffled;
+  }
+
+  function initQuiz() {
+    questions = shuffleArray(rawQuestions);
+    currentQuestionIndex = 0;
+    score = 0;
+    resultScreen.style.display = "none";
+    progressHeader.style.display = "flex";
+    quizBody.style.display = "flex";
+    loadQuestion();
+  }
+
+  function loadQuestion() {
+    selectedOptionIndex = null;
+    checkBtn.disabled = true;
+    checkBtn.style.display = "inline-block";
+    nextBtn.style.display = "none";
+    feedbackPanel.style.display = "none";
+    feedbackPanel.className = "feedback-panel";
+
+    var q = questions[currentQuestionIndex];
+
+    questionCounter.textContent = "Pregunta " + (currentQuestionIndex + 1) + " de " + questions.length;
+    scoreCounter.textContent = "Aciertos: " + score;
+    progressBar.style.width = (((currentQuestionIndex + 1) / questions.length) * 100) + "%";
+
+    topicBadge.textContent = q.topic;
+    questionText.innerHTML = (currentQuestionIndex + 1) + ". " + q.question;
+
+    optionsContainer.innerHTML = "";
+    q.options.forEach(function(optText, index) {
+      var btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.innerHTML = '<span class="option-prefix">' + prefixes[index] + '</span> <span>' + optText + '</span>';
+      btn.addEventListener("click", function() { selectOption(index); });
+      optionsContainer.appendChild(btn);
+    });
+
+    renderMath([questionText, optionsContainer]);
+  }
+
+  function selectOption(index) {
+    if (checkBtn.style.display === "none") return;
+    selectedOptionIndex = index;
+    var allOptions = optionsContainer.querySelectorAll(".option-btn");
+    allOptions.forEach(function(btn, idx) {
+      if (idx === index) {
+        btn.classList.add("selected");
+      } else {
+        btn.classList.remove("selected");
+      }
+    });
+    checkBtn.disabled = false;
+  }
+
+  function checkAnswer() {
+    if (selectedOptionIndex === null) return;
+    var q = questions[currentQuestionIndex];
+    var allOptions = optionsContainer.querySelectorAll(".option-btn");
+
+    allOptions.forEach(function(btn) { btn.disabled = true; });
+    checkBtn.style.display = "none";
+    nextBtn.style.display = "inline-block";
+
+    var isCorrect = (selectedOptionIndex === q.answer);
+
+    if (isCorrect) {
+      score++;
+      scoreCounter.textContent = "Aciertos: " + score;
+      allOptions[selectedOptionIndex].classList.remove("selected");
+      allOptions[selectedOptionIndex].classList.add("correct");
+
+      feedbackPanel.className = "feedback-panel success";
+      feedbackTitle.innerHTML = "🧠 ¡Excelente! Respuesta correcta";
+      feedbackText.innerHTML = q.explanation;
+    } else {
+      allOptions[selectedOptionIndex].classList.remove("selected");
+      allOptions[selectedOptionIndex].classList.add("incorrect");
+      allOptions[q.answer].classList.add("correct");
+
+      feedbackPanel.className = "feedback-panel error";
+      feedbackTitle.innerHTML = "💡 Razonamiento lógico:";
+      feedbackText.innerHTML = "<strong>Solución:</strong> " + q.explanation;
+    }
+
+    feedbackPanel.style.display = "block";
+    renderMath([feedbackPanel]);
+    nextBtn.focus();
+  }
+
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < questions.length) {
+      loadQuestion();
+    } else {
+      showResults();
+    }
+  }
+
+  function showResults() {
+    quizBody.style.display = "none";
+    progressHeader.style.display = "none";
+    resultScreen.style.display = "block";
+
+    finalScore.textContent = score + " / " + questions.length;
+
+    var msg = "";
+    if (score === 20) {
+      resultTitle.textContent = "🎯 ¡Dominio Absoluto en Combustión y Óxidos!";
+      msg = "¡Súper bien! Resolviste correctamente los 20 reactivos. Dominas cálculos estequiométricos, reacciones de combustión y formación de óxidos e hidróxidos.";
+    } else if (score >= 16) {
+      resultTitle.textContent = "🌟 ¡Excelente Desempeño!";
+      msg = "Tienes un gran manejo de la estequiometría. Repasa las relaciones molares y la nomenclatura de óxidos básicos para alcanzar la perfección.";
+    } else if (score >= 11) {
+      resultTitle.textContent = "👍 ¡Buen Esfuerzo!";
+      msg = "Vas por buen camino. Te sugerimos practicar más la conversión de gramos a moles y el balanceo de reacciones de hidratación.";
+    } else {
+      resultTitle.textContent = "💪 ¡A Seguir Entrenando la Mente!";
+      msg = "¡No te desanimes! Refuerza el cálculo de masa molar, proporciones molares y la diferencia entre óxidos básicos y ácidos para volver a intentarlo.";
+    }
+    finalMessage.textContent = msg;
+  }
+
+  checkBtn.addEventListener("click", checkAnswer);
+  nextBtn.addEventListener("click", nextQuestion);
+  restartBtn.addEventListener("click", initQuiz);
+
+  document.addEventListener("keydown", function(e) {
+    if (resultScreen.style.display === "block") {
+      if (e.key === "Enter") initQuiz();
+      return;
+    }
+
+    var key = e.key.toUpperCase();
+    if (["A", "1"].indexOf(key) !== -1) selectOption(0);
+    else if (["B", "2"].indexOf(key) !== -1) selectOption(1);
+    else if (["C", "3"].indexOf(key) !== -1) selectOption(2);
+    else if (["D", "4"].indexOf(key) !== -1) selectOption(3);
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (checkBtn.style.display !== "none" && !checkBtn.disabled) {
+        checkAnswer();
+      } else if (nextBtn.style.display !== "none") {
+        nextQuestion();
+      }
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", initQuiz);
+</script>
+
+</body>
+</html>
