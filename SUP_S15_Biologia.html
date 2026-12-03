@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Simulador SUP S15: Herencia Ligada al Sexo y Mutaciones</title>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    @font-face {
+      font-family: 'Mogena';
+      src: url('https://fonts.cdnfonts.com/s/91216/MogenaRegular-8Mzx3.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #4c1d95 35%, #831843 70%, #020617 100%);
+      --card-bg: rgba(15, 23, 42, 0.90);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+
+      --neon-lime: #e879f9;
+      --pastel-lime: rgba(232, 121, 249, 0.15);
+      --neon-emerald: #c084fc;
+      --pastel-emerald: rgba(192, 132, 252, 0.15);
+      --neon-cyan: #f472b6;
+      --pastel-cyan: rgba(244, 114, 182, 0.15);
+      --neon-green: #22c55e;
+      --pastel-green: rgba(34, 197, 94, 0.2);
+      --neon-red: #ef4444;
+      --pastel-red: rgba(239, 68, 68, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Mogena', 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(6px, 1.5vw, 20px);
+    }
+
+    .quiz-container {
+      background: var(--card-bg);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      width: 100%;
+      max-width: 1250px;
+      min-height: min(94vh, 900px);
+      border-radius: clamp(16px, 2.5vw, 28px);
+      border: clamp(2px, 0.3vw, 3px) solid var(--neon-lime);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(232, 121, 249, 0.3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      margin: auto;
+      position: relative;
+    }
+
+    .progress-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: clamp(12px, 2vw, 20px) clamp(16px, 3vw, 36px);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: clamp(2px, 0.3vw, 3px) solid var(--neon-lime);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .progress-info {
+      display: flex;
+      gap: clamp(10px, 2.5vw, 24px);
+      flex-wrap: wrap;
+      font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+      color: var(--neon-lime);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-shadow: 0 0 10px rgba(232, 121, 249, 0.4);
+    }
+
+    .shortcut-hint {
+      font-size: 0.8rem;
+      color: #f5d0fe;
+      font-weight: 600;
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      .shortcut-hint {
+        display: inline-block;
+      }
+    }
+
+    .top-brand-logo img {
+      height: clamp(34px, 5vw, 68px);
+      width: auto;
+      object-fit: contain;
+      filter: contrast(1.15) drop-shadow(0 0 10px rgba(232, 121, 249, 0.5));
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .top-brand-logo img:hover {
+      transform: scale(1.1) rotate(-2deg);
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: clamp(10px, 1.1vw, 15px);
+      background-color: rgba(30, 41, 59, 0.8);
+      border-radius: 30px;
+      overflow: hidden;
+      border: 1.5px solid rgba(232, 121, 249, 0.4);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 5%;
+      background: linear-gradient(90deg, var(--neon-lime), var(--neon-emerald), var(--neon-cyan));
+      border-radius: 30px;
+      box-shadow: 0 0 15px var(--neon-lime);
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .quiz-body {
+      padding: clamp(16px, 2.5vw, 36px);
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 1150px;
+      margin: 0 auto;
+      width: 100%;
+      overflow-y: auto;
+    }
+
+    .question-topic {
+      align-self: flex-start;
+      font-size: clamp(0.75rem, 0.9vw, 0.9rem);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 6px clamp(12px, 1.5vw, 18px);
+      border-radius: 30px;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      font-weight: 900;
+      margin-bottom: clamp(10px, 1.5vw, 18px);
+      box-shadow: 0 0 15px rgba(232, 121, 249, 0.4);
+    }
+
+    .question-text {
+      font-size: clamp(1.05rem, 1.5vw, 1.45rem);
+      line-height: 1.45;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: clamp(16px, 2vw, 24px);
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: clamp(10px, 1.3vw, 16px);
+      margin-bottom: clamp(16px, 2vw, 22px);
+    }
+
+    .option-btn {
+      background: rgba(30, 41, 59, 0.6);
+      border: clamp(2px, 0.25vw, 3px) solid rgba(232, 121, 249, 0.35);
+      border-radius: clamp(14px, 1.5vw, 18px);
+      padding: clamp(12px, 1.4vw, 16px) clamp(14px, 1.6vw, 18px);
+      text-align: left;
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color: var(--text-main);
+      font-weight: 600;
+      line-height: 1.35;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      min-height: 56px;
+      position: relative;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--neon-lime);
+      background-color: var(--pastel-lime);
+      transform: translateY(-3px) scale(1.01);
+      box-shadow: 0 8px 20px rgba(232, 121, 249, 0.3);
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .option-btn.selected {
+      border-color: var(--neon-lime);
+      background-color: var(--pastel-lime);
+      color: #f5d0fe;
+      box-shadow: 0 0 20px rgba(232, 121, 249, 0.5);
+      transform: scale(1.01);
+    }
+
+    .option-prefix {
+      font-weight: 900;
+      margin-right: 12px;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      width: clamp(34px, 3.2vw, 40px);
+      height: clamp(34px, 3.2vw, 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: clamp(0.85rem, 1vw, 1rem);
+      color: #0f172a;
+      border: 2px solid var(--neon-lime);
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .option-btn.selected .option-prefix {
+      background: var(--neon-lime);
+      border-color: #ffffff;
+      color: #0f172a;
+      transform: rotate(360deg);
+    }
+
+    .option-btn.correct {
+      background-color: var(--pastel-green) !important;
+      border-color: var(--neon-green) !important;
+      color: #86efac !important;
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.5) !important;
+      animation: popSuccess 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .option-btn.correct .option-prefix {
+      background: var(--neon-green);
+      border-color: var(--neon-green);
+      color: #0f172a;
+    }
+
+    .option-btn.incorrect {
+      background-color: var(--pastel-red) !important;
+      border-color: var(--neon-red) !important;
+      color: #fca5a5 !important;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.5) !important;
+      animation: shakeError 0.35s ease-in-out;
+    }
+    .option-btn.incorrect .option-prefix {
+      background: var(--neon-red);
+      border-color: var(--neon-red);
+      color: #ffffff;
+    }
+
+    .feedback-panel {
+      padding: clamp(14px, 1.8vw, 20px);
+      border-radius: clamp(14px, 1.5vw, 18px);
+      margin-bottom: clamp(14px, 1.8vw, 20px);
+      display: none;
+      animation: slideUp 0.3s ease;
+      line-height: 1.5;
+      font-size: clamp(0.9rem, 1.05vw, 1rem);
+    }
+
+    .feedback-panel.success {
+      background-color: rgba(34, 197, 94, 0.15);
+      border: clamp(2px, 0.25vw, 3px) solid var(--neon-green);
+      color: #dcfce7;
+    }
+
+    .feedback-panel.error {
+      background-color: rgba(239, 68, 68, 0.15);
+      border: clamp(2px, 0.25vw, 3px) solid var(--neon-red);
+      color: #ffe4e6;
+    }
+
+    .feedback-title {
+      font-weight: 900;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(1rem, 1.15vw, 1.15rem);
+    }
+
+    .quiz-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .action-btn {
+      padding: clamp(12px, 1.4vw, 16px) clamp(24px, 2.8vw, 34px);
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      font-weight: 800;
+      border: none;
+      border-radius: clamp(12px, 1.2vw, 16px);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      letter-spacing: 0.5px;
+      width: auto;
+      min-height: 48px;
+    }
+
+    .btn-check {
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(232, 121, 249, 0.4);
+    }
+    .btn-check:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.15);
+    }
+    .btn-check:disabled {
+      background: #1e293b;
+      color: #475569;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-next {
+      background: linear-gradient(135deg, var(--neon-emerald), var(--neon-cyan));
+      color: #0f172a;
+      display: none;
+      box-shadow: 0 6px 20px rgba(192, 132, 252, 0.4);
+    }
+    .btn-next:hover {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.15);
+    }
+
+    .result-screen {
+      display: none;
+      text-align: center;
+      padding: clamp(24px, 4vw, 50px) clamp(14px, 3vw, 24px);
+      margin: auto;
+      max-width: 800px;
+      animation: slideUp 0.4s ease;
+    }
+
+    .result-title {
+      font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+      color: var(--neon-lime);
+      font-weight: 900;
+      text-shadow: 0 0 15px rgba(232, 121, 249, 0.5);
+    }
+
+    .result-score {
+      font-size: clamp(3.5rem, 7vw, 5rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald), var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: clamp(10px, 1.8vw, 18px) 0;
+      filter: drop-shadow(0 0 15px rgba(232, 121, 249, 0.6));
+    }
+
+    .result-message {
+      font-size: clamp(1rem, 1.3vw, 1.2rem);
+      color: var(--text-main);
+      margin-bottom: clamp(20px, 2.8vw, 32px);
+      line-height: 1.5;
+      font-weight: 600;
+    }
+
+    .btn-restart {
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      padding: clamp(14px, 1.6vw, 18px) clamp(30px, 3.5vw, 44px);
+      font-size: clamp(1rem, 1.2vw, 1.15rem);
+      box-shadow: 0 8px 25px rgba(232, 121, 249, 0.5);
+    }
+    .btn-restart:hover {
+      transform: scale(1.06);
+      filter: brightness(1.15);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes popSuccess {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1.01); }
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    @media (max-width: 580px) {
+      .quiz-footer {
+        flex-direction: column;
+      }
+      .action-btn {
+        width: 100%;
+        text-align: center;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="quiz-container">
+  <div class="progress-header" id="progressHeader">
+    <div class="header-top">
+      <div class="progress-info">
+        <span id="questionCounter">Pregunta 1 de 20</span>
+        <span id="scoreCounter">Aciertos: 0</span>
+        <span class="shortcut-hint">💡 Usa las teclas [A, B, C, D] y [Enter]</span>
+      </div>
+      <div class="top-brand-logo">
+        <img src="Logo_MB.png" alt="Logo SUP">
+      </div>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+  </div>
+
+  <div class="quiz-body" id="quizBody">
+    <span class="question-topic" id="topicBadge">Biología</span>
+    <h2 class="question-text" id="questionText">Cargando reactivo...</h2>
+
+    <div class="options-grid" id="optionsContainer"></div>
+
+    <div class="feedback-panel" id="feedbackPanel">
+      <div class="feedback-title" id="feedbackTitle"></div>
+      <div id="feedbackText"></div>
+    </div>
+
+    <div class="quiz-footer">
+      <button class="action-btn btn-check" id="checkBtn" disabled>Comprobar respuesta</button>
+      <button class="action-btn btn-next" id="nextBtn">Siguiente pregunta ➔</button>
+    </div>
+  </div>
+
+  <div class="result-screen" id="resultScreen">
+    <h2 class="result-title" id="resultTitle">¡Evaluación Finalizada!</h2>
+    <div class="result-score" id="finalScore">0 / 20</div>
+    <p class="result-message" id="finalMessage">Mensaje de desempeño</p>
+    <button class="action-btn btn-restart" id="restartBtn">↻ Nuevo orden aleatorio</button>
+  </div>
+</div>
+
+<script>
+  var rawQuestions = [
+    {
+        "topic": "Herencia Ligada al Sexo",
+        "question": "¿Por qué los trastornos genéticos recesivos ligados al cromosoma X, como el daltonismo y la hemofilia, se presentan con mucha mayor frecuencia en hombres que en mujeres?",
+        "options": [
+            "Porque los hombres tienen dos X y ambos se dañan.",
+            "Porque son hemicigotos (XY) y basta una copia recesiva.",
+            "Porque el cromosoma Y tiene copias dominantes de todo.",
+            "Porque las mujeres eliminan el cromosoma X en meiosis."
+        ],
+        "answer": 1,
+        "explanation": "Al tener solo un cromosoma X, el hombre no cuenta con un segundo alelo dominante que enmascare al alelo recesivo."
+    },
+    {
+        "topic": "Probabilidad de Hemofilia",
+        "question": "Una mujer portadora de hemofilia ($X^H X^h$) y un hombre con hemofilia ($X^h Y$) esperan una hija. ¿Cuál es la probabilidad de que dicha hija padezca hemofilia?",
+        "options": [
+            "$0.50$",
+            "$0.25$",
+            "$0.75$",
+            "$1.00$"
+        ],
+        "answer": 0,
+        "explanation": "Las hijas reciben siempre $X^h$ del padre. De la madre pueden recibir $X^H$ o $X^h$ con igual probabilidad, dando $50\\%$ $X^H X^h$ (portadora) y $50\\%$ $X^h X^h$ (afectada), es decir, $0.50$."
+    },
+    {
+        "topic": "Cruce de Daltonismo",
+        "question": "En el cruce entre una mujer afectada por daltonismo ($X^d X^d$) y un hombre con visión normal ($X^D Y$), ¿qué proporción de sus hijos varones presentará daltonismo?",
+        "options": [
+            "$0.00$",
+            "$0.25$",
+            "$0.50$",
+            "$1.00$"
+        ],
+        "answer": 3,
+        "explanation": "Los hijos varones reciben el cromosoma $Y$ del padre y su único cromosoma $X$ de la madre ($X^d$), por lo que el $100\\%$ ($1.00$) tendrá el genotipo $X^d Y$."
+    },
+    {
+        "topic": "Transmisión Paterna",
+        "question": "Un hombre con hemofilia ($X^h Y$) se casa con una mujer homocigota sana ($X^H X^H$). ¿Cuál es la probabilidad de que su primer hijo varón herede la hemofilia del padre?",
+        "options": [
+            "$0.25$",
+            "$0.50$",
+            "$0.00$",
+            "$1.00$"
+        ],
+        "answer": 2,
+        "explanation": "Un padre transmite únicamente su cromosoma $Y$ a sus hijos varones, nunca su cromosoma $X$; el hijo recibe $X^H$ de la madre y será $X^H Y$ sano."
+    },
+    {
+        "topic": "Cuadro de Punnett",
+        "question": "En una familia, el padre es sano ($X^D Y$) y la madre es portadora de daltonismo ($X^D X^d$). ¿Cuál es la probabilidad de que su próximo descendiente sea una hija portadora ($X^D X^d$)?",
+        "options": [
+            "$0.25$",
+            "$0.50$",
+            "$0.75$",
+            "$0.125$"
+        ],
+        "answer": 0,
+        "explanation": "Del cuadro de Punnett ($X^D X^D$, $X^D X^d$, $X^D Y$, $X^d Y$), solo $1$ de las $4$ casillas corresponde a una hija portadora ($X^D X^d$), es decir, $\\frac{1}{4} = 0.25$."
+    },
+    {
+        "topic": "Genotipo Femenino",
+        "question": "¿Qué genotipo debe tener necesariamente una mujer para manifestar fenotípicamente una enfermedad recesiva ligada al cromosoma X?",
+        "options": [
+            "$X^R X^R$",
+            "$X^R X^r$",
+            "$X^r Y$",
+            "$X^r X^r$"
+        ],
+        "answer": 3,
+        "explanation": "Al tratarse de un rasgo recesivo en una mujer ($XX$), requiere estar en condición homocigota recesiva ($X^r X^r$) para expresarse."
+    },
+    {
+        "topic": "Descendencia de Madre Afectada",
+        "question": "Una pareja formada por un hombre sano ($X^H Y$) y una mujer afectada por hemofilia ($X^h X^h$) tiene descendencia. ¿Cuál es el genotipo esperado de todas sus hijas mujeres?",
+        "options": [
+            "$X^H X^H$ (sanas no portadoras)",
+            "$X^H X^h$ (portadoras)",
+            "$X^h X^h$ (afectadas)",
+            "$X^H Y$ (sanos)"
+        ],
+        "answer": 1,
+        "explanation": "Todas las hijas reciben el cromosoma $X^H$ del padre sano y un cromosoma $X^h$ de la madre afectada, resultando $100\\%$ portadoras ($X^H X^h$)."
+    },
+    {
+        "topic": "Segregación Meiótica",
+        "question": "¿Cuál es la probabilidad de que una mujer portadora ($X^R X^r$) transmita el alelo recesivo $X^r$ en un óvulo cualquiera?",
+        "options": [
+            "$0.25$",
+            "$0.75$",
+            "$0.50$",
+            "$1.00$"
+        ],
+        "answer": 2,
+        "explanation": "Durante la meiosis, los dos cromosomas $X$ se segregan en igual proporción, por lo que la mitad ($0.50$) de los óvulos lleva $X^R$ y la otra mitad lleva $X^r$."
+    },
+    {
+        "topic": "Hijos Varones",
+        "question": "Si un hombre es daltónico ($X^d Y$) y su esposa es portadora ($X^D X^d$), ¿qué porcentaje de sus hijos varones tendrá visión normal?",
+        "options": [
+            "$50\\%$",
+            "$0\\%$",
+            "$25\\%$",
+            "$100\\%$"
+        ],
+        "answer": 0,
+        "explanation": "El padre aporta $Y$ a los varones; la madre aporta $X^D$ ($50\\%$) o $X^d$ ($50\\%$). Por lo tanto, la mitad ($50\\%$) de los hijos varones será $X^D Y$ (visión normal)."
+    },
+    {
+        "topic": "Mujer Portadora",
+        "question": "¿Qué característica define a una mujer portadora de un rasgo recesivo ligado al cromosoma X?",
+        "options": [
+            "Expresa la enfermedad con mayor gravedad.",
+            "Carece de cromosomas sexuales en sus células.",
+            "Solo puede tener hijos varones afectados.",
+            "Es heterocigota ($X^R X^r$) y no manifiesta el rasgo."
+        ],
+        "answer": 3,
+        "explanation": "El alelo dominante $X^R$ enmascara al alelo recesivo $X^r$ en el fenotipo de la mujer, pero el alelo $X^r$ puede heredarse a hijos e hijas."
+    },
+    {
+        "topic": "Mutación de Cambio de Sentido",
+        "question": "Un segmento de ARNm cambia de $5'\\text{-AUG-GUU-AAA-UAG-}3'$ a $5'\\text{-AUG-GCU-AAA-UAG-}3'$. Si GUU codifica valina y GCU codifica alanina, ¿qué tipo de mutación ocurrió?",
+        "options": [
+            "Mutación silenciosa",
+            "Mutación de cambio de sentido (missense)",
+            "Mutación sin sentido (nonsense)",
+            "Deleción de marco de lectura"
+        ],
+        "answer": 1,
+        "explanation": "La sustitución de una base ($U$ por $C$) cambió el aminoácido especificado (valina por alanina), lo que define a una mutación de cambio de sentido."
+    },
+    {
+        "topic": "Codón de Paro",
+        "question": "¿Qué ocurre en la síntesis de una proteína cuando una mutación puntual por sustitución transforma un codón que codificaba un aminoácido en un codón UAA, UAG o UGA?",
+        "options": [
+            "La proteína se alarga indefinidamente.",
+            "No hay ningún cambio en los aminoácidos.",
+            "La traducción se detiene prematuramente.",
+            "Se duplica el número de cromosomas."
+        ],
+        "answer": 2,
+        "explanation": "Los codones UAA, UAG y UGA son codones de paro o terminación; su aparición temprana interrumpe la síntesis proteica generando una proteína truncada (mutación sin sentido)."
+    },
+    {
+        "topic": "Marco de Lectura",
+        "question": "¿Por qué la inserción o deleción de un solo nucleótido dentro de la región codificante de un gen suele tener consecuencias más graves que una sustitución silenciosa?",
+        "options": [
+            "Desplaza el marco de lectura alterando codones.",
+            "Elimina por completo el núcleo celular.",
+            "Transforma el ADN en lípidos de membrana.",
+            "Solo afecta al último codón de paro."
+        ],
+        "answer": 0,
+        "explanation": "Al leerse el código genético en tripletes, añadir o quitar una base desfasará la lectura de todos los tripletes siguientes, modificando drásticamente la proteína."
+    },
+    {
+        "topic": "Evolución y Mutaciones",
+        "question": "En la evolución biológica, ¿cuál es la función primordial de las mutaciones en las poblaciones de seres vivos?",
+        "options": [
+            "Garantizar que todos sean clones idénticos.",
+            "Generar variabilidad genética nueva.",
+            "Impedir la adaptación a ambientes cambiantes.",
+            "Detener la división celular mitótica."
+        ],
+        "answer": 1,
+        "explanation": "Las mutaciones introducen nuevos alelos en el acervo genético; sin esta variabilidad, las poblaciones no podrían evolucionar ante presiones selectivas."
+    },
+    {
+        "topic": "Mutación Silenciosa",
+        "question": "¿Por qué una mutación puntual por sustitución puede resultar silenciosa sin alterar la función de la proteína final?",
+        "options": [
+            "Los ribosomas ignoran cualquier cambio.",
+            "Ocurren únicamente en las mitocondrias.",
+            "Las proteínas están hechas de nucleótidos.",
+            "El código genético es redundante (degenerado)."
+        ],
+        "answer": 3,
+        "explanation": "Al existir 64 codones para solo 20 aminoácidos, el cambio en la tercera base de un codón frecuentemente produce un codón sinónimo para el mismo aminoácido."
+    },
+    {
+        "topic": "Resistencia Bacteriana",
+        "question": "Un paciente interrumpe un tratamiento con antibióticos antes de tiempo, permitiendo que sobrevivan bacterias con una mutación que degrada el fármaco. Desde el punto de vista evolutivo, ¿cómo se explica este fenómeno?",
+        "options": [
+            "El antibiótico diseñó la mutación para ayudarlas.",
+            "Todas se volvieron resistentes por el cromosoma Y.",
+            "El antibiótico actuó como presión de selección natural.",
+            "Las bacterias perdieron todo su ADN al contacto."
+        ],
+        "answer": 2,
+        "explanation": "La resistencia surge por mutaciones aleatorias previas; el antibiótico selecciona a los individuos portadores de esa ventaja adaptativa."
+    },
+    {
+        "topic": "Inserción de Nucleótido",
+        "question": "Observe la secuencia de ARNm original $5'\\text{-AUG-CCA-UUU-UAA-}3'$ y la secuencia mutada $5'\\text{-AUG-CCA-AUU-UUA-A-}3'$. ¿Qué tipo de mutación ocurrió?",
+        "options": [
+            "Inserción de un nucleótido (marco de lectura)",
+            "Sustitución silenciosa",
+            "Mutación cromosómica numérica",
+            "Deleción de tres nucleótidos"
+        ],
+        "answer": 0,
+        "explanation": "Se insertó una adenina ($A$) antes del tercer codón UUU, desplazando el marco de lectura hacia la derecha."
+    },
+    {
+        "topic": "Agentes Mutagénicos",
+        "question": "¿Cuál de las siguientes afirmaciones describe correctamente la relación entre los agentes mutagénicos y el ADN?",
+        "options": [
+            "Reparan automáticamente las mutaciones.",
+            "Solo afectan a las proteínas del citoplasma.",
+            "Únicamente actúan en bacterias, no en humanos.",
+            "Incrementan la tasa de errores o daños en el ADN."
+        ],
+        "answer": 3,
+        "explanation": "Los mutágenos físicos y químicos (como la radiación UV o ciertos compuestos) alteran las bases nitrogenadas o rompen la cadena de ADN, elevando la frecuencia de mutaciones."
+    },
+    {
+        "topic": "Mutación Somática",
+        "question": "Si una mutación ocurre en una célula somática de la piel (por ejemplo, por exposición solar excesiva) y no en las células germinales (óvulos o espermatozoides), ¿qué sucederá con dicha mutación?",
+        "options": [
+            "Se transmitirá al $100\\%$ de los hijos.",
+            "Afecta al individuo, pero no se hereda.",
+            "Se convierte en un rasgo ligado al cromosoma X.",
+            "Desaparece en cuanto el individuo duerme."
+        ],
+        "answer": 1,
+        "explanation": "Solo las mutaciones en la línea germinal (gametos) se transmiten a la siguiente generación; las mutaciones somáticas quedan restringidas al individuo."
+    },
+    {
+        "topic": "Deleción de un Codón",
+        "question": "¿Qué sucede si en una secuencia codificante se eliminan exactamente 3 nucleótidos consecutivos (un codón completo)?",
+        "options": [
+            "Se altera el marco de lectura posterior.",
+            "La célula se vuelve haploide de inmediato.",
+            "Se pierde un aminoácido, pero el marco sigue intacto.",
+            "Se convierte en una mutación silenciosa."
+        ],
+        "answer": 2,
+        "explanation": "Una deleción múltiplo de tres nucleótidos suprime un aminoácido sin desfasar la lectura en tripletes del resto del gen."
+    }
+];
+
+  var questions = [];
+  var currentQuestionIndex = 0;
+  var selectedOptionIndex = null;
+  var score = 0;
+
+  var prefixes = ["A", "B", "C", "D"];
+
+  var questionCounter = document.getElementById("questionCounter");
+  var scoreCounter = document.getElementById("scoreCounter");
+  var progressBar = document.getElementById("progressBar");
+  var topicBadge = document.getElementById("topicBadge");
+  var questionText = document.getElementById("questionText");
+  var optionsContainer = document.getElementById("optionsContainer");
+  var feedbackPanel = document.getElementById("feedbackPanel");
+  var feedbackTitle = document.getElementById("feedbackTitle");
+  var feedbackText = document.getElementById("feedbackText");
+  var checkBtn = document.getElementById("checkBtn");
+  var nextBtn = document.getElementById("nextBtn");
+  var quizBody = document.getElementById("quizBody");
+  var progressHeader = document.getElementById("progressHeader");
+  var resultScreen = document.getElementById("resultScreen");
+  var finalScore = document.getElementById("finalScore");
+  var finalMessage = document.getElementById("finalMessage");
+  var resultTitle = document.getElementById("resultTitle");
+  var restartBtn = document.getElementById("restartBtn");
+
+  function renderMath(elements) {
+    if (window.MathJax && window.MathJax.typesetPromise) {
+      window.MathJax.typesetPromise(elements).catch(function(err) { console.log(err); });
+    }
+  }
+
+  function shuffleArray(array) {
+    var shuffled = array.slice();
+    for (var i = shuffled.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = shuffled[i];
+      shuffled[i] = shuffled[j];
+      shuffled[j] = temp;
+    }
+    return shuffled;
+  }
+
+  function initQuiz() {
+    questions = shuffleArray(rawQuestions);
+    currentQuestionIndex = 0;
+    score = 0;
+    resultScreen.style.display = "none";
+    progressHeader.style.display = "flex";
+    quizBody.style.display = "flex";
+    loadQuestion();
+  }
+
+  function loadQuestion() {
+    selectedOptionIndex = null;
+    checkBtn.disabled = true;
+    checkBtn.style.display = "inline-block";
+    nextBtn.style.display = "none";
+    feedbackPanel.style.display = "none";
+    feedbackPanel.className = "feedback-panel";
+
+    var q = questions[currentQuestionIndex];
+
+    questionCounter.textContent = "Pregunta " + (currentQuestionIndex + 1) + " de " + questions.length;
+    scoreCounter.textContent = "Aciertos: " + score;
+    progressBar.style.width = (((currentQuestionIndex + 1) / questions.length) * 100) + "%";
+
+    topicBadge.textContent = q.topic;
+    questionText.innerHTML = (currentQuestionIndex + 1) + ". " + q.question;
+
+    optionsContainer.innerHTML = "";
+    q.options.forEach(function(optText, index) {
+      var btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.innerHTML = '<span class="option-prefix">' + prefixes[index] + '</span> <span>' + optText + '</span>';
+      btn.addEventListener("click", function() { selectOption(index); });
+      optionsContainer.appendChild(btn);
+    });
+
+    renderMath([questionText, optionsContainer]);
+  }
+
+  function selectOption(index) {
+    if (checkBtn.style.display === "none") return;
+    selectedOptionIndex = index;
+    var allOptions = optionsContainer.querySelectorAll(".option-btn");
+    allOptions.forEach(function(btn, idx) {
+      if (idx === index) {
+        btn.classList.add("selected");
+      } else {
+        btn.classList.remove("selected");
+      }
+    });
+    checkBtn.disabled = false;
+  }
+
+  function checkAnswer() {
+    if (selectedOptionIndex === null) return;
+    var q = questions[currentQuestionIndex];
+    var allOptions = optionsContainer.querySelectorAll(".option-btn");
+
+    allOptions.forEach(function(btn) { btn.disabled = true; });
+    checkBtn.style.display = "none";
+    nextBtn.style.display = "inline-block";
+
+    var isCorrect = (selectedOptionIndex === q.answer);
+
+    if (isCorrect) {
+      score++;
+      scoreCounter.textContent = "Aciertos: " + score;
+      allOptions[selectedOptionIndex].classList.remove("selected");
+      allOptions[selectedOptionIndex].classList.add("correct");
+
+      feedbackPanel.className = "feedback-panel success";
+      feedbackTitle.innerHTML = "🧠 ¡Excelente! Respuesta correcta";
+      feedbackText.innerHTML = q.explanation;
+    } else {
+      allOptions[selectedOptionIndex].classList.remove("selected");
+      allOptions[selectedOptionIndex].classList.add("incorrect");
+      allOptions[q.answer].classList.add("correct");
+
+      feedbackPanel.className = "feedback-panel error";
+      feedbackTitle.innerHTML = "💡 Razonamiento lógico:";
+      feedbackText.innerHTML = "<strong>Solución:</strong> " + q.explanation;
+    }
+
+    feedbackPanel.style.display = "block";
+    renderMath([feedbackPanel]);
+    nextBtn.focus();
+  }
+
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < questions.length) {
+      loadQuestion();
+    } else {
+      showResults();
+    }
+  }
+
+  function showResults() {
+    quizBody.style.display = "none";
+    progressHeader.style.display = "none";
+    resultScreen.style.display = "block";
+
+    finalScore.textContent = score + " / " + questions.length;
+
+    var msg = "";
+    if (score === 20) {
+      resultTitle.textContent = "🎯 ¡Dominio Absoluto en Genética y Mutaciones!";
+      msg = "¡Súper bien! Resolviste correctamente los 20 reactivos. Dominas los cruces ligados al cromosoma X, el daltonismo, la hemofilia y los tipos de mutaciones.";
+    } else if (score >= 16) {
+      resultTitle.textContent = "🌟 ¡Excelente Desempeño!";
+      msg = "Tienes un gran manejo de la herencia ligada al sexo y las mutaciones. Repasa los cuadros de Punnett y el marco de lectura para alcanzar la perfección.";
+    } else if (score >= 11) {
+      resultTitle.textContent = "👍 ¡Buen Esfuerzo!";
+      msg = "Vas por buen camino. Te sugerimos practicar más la diferencia entre mutaciones silenciosas, de cambio de sentido y sin sentido.";
+    } else {
+      resultTitle.textContent = "💪 ¡A Seguir Entrenando la Mente!";
+      msg = "¡No te desanimes! Refuerza los conceptos de hemicigosis, portadoras y tipos de mutaciones puntuales para volver a intentarlo.";
+    }
+    finalMessage.textContent = msg;
+  }
+
+  checkBtn.addEventListener("click", checkAnswer);
+  nextBtn.addEventListener("click", nextQuestion);
+  restartBtn.addEventListener("click", initQuiz);
+
+  document.addEventListener("keydown", function(e) {
+    if (resultScreen.style.display === "block") {
+      if (e.key === "Enter") initQuiz();
+      return;
+    }
+
+    var key = e.key.toUpperCase();
+    if (["A", "1"].indexOf(key) !== -1) selectOption(0);
+    else if (["B", "2"].indexOf(key) !== -1) selectOption(1);
+    else if (["C", "3"].indexOf(key) !== -1) selectOption(2);
+    else if (["D", "4"].indexOf(key) !== -1) selectOption(3);
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (checkBtn.style.display !== "none" && !checkBtn.disabled) {
+        checkAnswer();
+      } else if (nextBtn.style.display !== "none") {
+        nextQuestion();
+      }
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", initQuiz);
+</script>
+
+</body>
+</html>
