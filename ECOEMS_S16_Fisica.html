@@ -1,0 +1,926 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Simulador ECOEMS S16: Radiación, Refracción y Luz</title>
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']]
+      },
+      svg: { fontCache: 'global' }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    @font-face {
+      font-family: 'Mogena';
+      src: url('https://fonts.cdnfonts.com/s/91216/MogenaRegular-8Mzx3.woff') format('woff');
+      font-weight: normal;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-gradient: linear-gradient(135deg, #0f172a 0%, #4c1d95 35%, #831843 70%, #020617 100%);
+      --card-bg: rgba(15, 23, 42, 0.90);
+      --text-main: #f8fafc;
+      --text-muted: #cbd5e1;
+
+      --neon-lime: #e879f9;
+      --pastel-lime: rgba(232, 121, 249, 0.15);
+      --neon-emerald: #c084fc;
+      --pastel-emerald: rgba(192, 132, 252, 0.15);
+      --neon-cyan: #f472b6;
+      --pastel-cyan: rgba(244, 114, 182, 0.15);
+      --neon-green: #22c55e;
+      --pastel-green: rgba(34, 197, 94, 0.2);
+      --neon-red: #ef4444;
+      --pastel-red: rgba(239, 68, 68, 0.2);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Mogena', 'Segoe UI', Roboto, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: clamp(6px, 1.5vw, 20px);
+    }
+
+    .quiz-container {
+      background: var(--card-bg);
+      backdrop-filter: blur(25px);
+      -webkit-backdrop-filter: blur(25px);
+      width: 100%;
+      max-width: 1250px;
+      min-height: min(94vh, 900px);
+      border-radius: clamp(16px, 2.5vw, 28px);
+      border: clamp(2px, 0.3vw, 3px) solid var(--neon-lime);
+      box-shadow: 0 25px 50px rgba(0, 0, 0, 0.6), 0 0 30px rgba(232, 121, 249, 0.3);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      overflow: hidden;
+      margin: auto;
+      position: relative;
+    }
+
+    .progress-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      padding: clamp(12px, 2vw, 20px) clamp(16px, 3vw, 36px);
+      background: rgba(15, 23, 42, 0.94);
+      backdrop-filter: blur(12px);
+      border-bottom: clamp(2px, 0.3vw, 3px) solid var(--neon-lime);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+    }
+
+    .header-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .progress-info {
+      display: flex;
+      gap: clamp(10px, 2.5vw, 24px);
+      flex-wrap: wrap;
+      font-size: clamp(0.95rem, 1.2vw, 1.2rem);
+      color: var(--neon-lime);
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      text-shadow: 0 0 10px rgba(232, 121, 249, 0.4);
+    }
+
+    .shortcut-hint {
+      font-size: 0.8rem;
+      color: #f5d0fe;
+      font-weight: 600;
+      display: none;
+    }
+
+    @media (min-width: 1024px) {
+      .shortcut-hint {
+        display: inline-block;
+      }
+    }
+
+    .top-brand-logo img {
+      height: clamp(34px, 5vw, 68px);
+      width: auto;
+      object-fit: contain;
+      filter: contrast(1.15) drop-shadow(0 0 10px rgba(232, 121, 249, 0.5));
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .top-brand-logo img:hover {
+      transform: scale(1.1) rotate(-2deg);
+    }
+
+    .progress-bar-bg {
+      width: 100%;
+      height: clamp(10px, 1.1vw, 15px);
+      background-color: rgba(30, 41, 59, 0.8);
+      border-radius: 30px;
+      overflow: hidden;
+      border: 1.5px solid rgba(232, 121, 249, 0.4);
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 5%;
+      background: linear-gradient(90deg, var(--neon-lime), var(--neon-emerald), var(--neon-cyan));
+      border-radius: 30px;
+      box-shadow: 0 0 15px var(--neon-lime);
+      transition: width 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .quiz-body {
+      padding: clamp(16px, 2.5vw, 36px);
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      max-width: 1150px;
+      margin: 0 auto;
+      width: 100%;
+      overflow-y: auto;
+    }
+
+    .question-topic {
+      align-self: flex-start;
+      font-size: clamp(0.75rem, 0.9vw, 0.9rem);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      padding: 6px clamp(12px, 1.5vw, 18px);
+      border-radius: 30px;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      font-weight: 900;
+      margin-bottom: clamp(10px, 1.5vw, 18px);
+      box-shadow: 0 0 15px rgba(232, 121, 249, 0.4);
+    }
+
+    .question-text {
+      font-size: clamp(1.05rem, 1.5vw, 1.45rem);
+      line-height: 1.45;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: clamp(16px, 2vw, 24px);
+      overflow-wrap: break-word;
+      word-break: break-word;
+    }
+
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+      gap: clamp(10px, 1.3vw, 16px);
+      margin-bottom: clamp(16px, 2vw, 22px);
+    }
+
+    .option-btn {
+      background: rgba(30, 41, 59, 0.6);
+      border: clamp(2px, 0.25vw, 3px) solid rgba(232, 121, 249, 0.35);
+      border-radius: clamp(14px, 1.5vw, 18px);
+      padding: clamp(12px, 1.4vw, 16px) clamp(14px, 1.6vw, 18px);
+      text-align: left;
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      color: var(--text-main);
+      font-weight: 600;
+      line-height: 1.35;
+      overflow-wrap: break-word;
+      word-break: break-word;
+      min-height: 56px;
+      position: relative;
+    }
+
+    .option-btn:hover:not(:disabled) {
+      border-color: var(--neon-lime);
+      background-color: var(--pastel-lime);
+      transform: translateY(-3px) scale(1.01);
+      box-shadow: 0 8px 20px rgba(232, 121, 249, 0.3);
+    }
+
+    .option-btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .option-btn.selected {
+      border-color: var(--neon-lime);
+      background-color: var(--pastel-lime);
+      color: #f5d0fe;
+      box-shadow: 0 0 20px rgba(232, 121, 249, 0.5);
+      transform: scale(1.01);
+    }
+
+    .option-prefix {
+      font-weight: 900;
+      margin-right: 12px;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      width: clamp(34px, 3.2vw, 40px);
+      height: clamp(34px, 3.2vw, 40px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 50%;
+      font-size: clamp(0.85rem, 1vw, 1rem);
+      color: #0f172a;
+      border: 2px solid var(--neon-lime);
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .option-btn.selected .option-prefix {
+      background: var(--neon-lime);
+      border-color: #ffffff;
+      color: #0f172a;
+      transform: rotate(360deg);
+    }
+
+    .option-btn.correct {
+      background-color: var(--pastel-green) !important;
+      border-color: var(--neon-green) !important;
+      color: #86efac !important;
+      box-shadow: 0 0 22px rgba(34, 197, 94, 0.5) !important;
+      animation: popSuccess 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+    .option-btn.correct .option-prefix {
+      background: var(--neon-green);
+      border-color: var(--neon-green);
+      color: #0f172a;
+    }
+
+    .option-btn.incorrect {
+      background-color: var(--pastel-red) !important;
+      border-color: var(--neon-red) !important;
+      color: #fca5a5 !important;
+      box-shadow: 0 0 20px rgba(239, 68, 68, 0.5) !important;
+      animation: shakeError 0.35s ease-in-out;
+    }
+    .option-btn.incorrect .option-prefix {
+      background: var(--neon-red);
+      border-color: var(--neon-red);
+      color: #ffffff;
+    }
+
+    .feedback-panel {
+      padding: clamp(14px, 1.8vw, 20px);
+      border-radius: clamp(14px, 1.5vw, 18px);
+      margin-bottom: clamp(14px, 1.8vw, 20px);
+      display: none;
+      animation: slideUp 0.3s ease;
+      line-height: 1.5;
+      font-size: clamp(0.9rem, 1.05vw, 1rem);
+    }
+
+    .feedback-panel.success {
+      background-color: rgba(34, 197, 94, 0.15);
+      border: clamp(2px, 0.25vw, 3px) solid var(--neon-green);
+      color: #dcfce7;
+    }
+
+    .feedback-panel.error {
+      background-color: rgba(239, 68, 68, 0.15);
+      border: clamp(2px, 0.25vw, 3px) solid var(--neon-red);
+      color: #ffe4e6;
+    }
+
+    .feedback-title {
+      font-weight: 900;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: clamp(1rem, 1.15vw, 1.15rem);
+    }
+
+    .quiz-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 12px;
+      margin-top: 4px;
+    }
+
+    .action-btn {
+      padding: clamp(12px, 1.4vw, 16px) clamp(24px, 2.8vw, 34px);
+      font-size: clamp(0.95rem, 1.15vw, 1.1rem);
+      font-weight: 800;
+      border: none;
+      border-radius: clamp(12px, 1.2vw, 16px);
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+      letter-spacing: 0.5px;
+      width: auto;
+      min-height: 48px;
+    }
+
+    .btn-check {
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      box-shadow: 0 6px 20px rgba(232, 121, 249, 0.4);
+    }
+    .btn-check:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.15);
+    }
+    .btn-check:disabled {
+      background: #1e293b;
+      color: #475569;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    .btn-next {
+      background: linear-gradient(135deg, var(--neon-emerald), var(--neon-cyan));
+      color: #0f172a;
+      display: none;
+      box-shadow: 0 6px 20px rgba(192, 132, 252, 0.4);
+    }
+    .btn-next:hover {
+      transform: translateY(-2px) scale(1.03);
+      filter: brightness(1.15);
+    }
+
+    .result-screen {
+      display: none;
+      text-align: center;
+      padding: clamp(24px, 4vw, 50px) clamp(14px, 3vw, 24px);
+      margin: auto;
+      max-width: 800px;
+      animation: slideUp 0.4s ease;
+    }
+
+    .result-title {
+      font-size: clamp(1.8rem, 3.2vw, 2.5rem);
+      color: var(--neon-lime);
+      font-weight: 900;
+      text-shadow: 0 0 15px rgba(232, 121, 249, 0.5);
+    }
+
+    .result-score {
+      font-size: clamp(3.5rem, 7vw, 5rem);
+      font-weight: 900;
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald), var(--neon-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin: clamp(10px, 1.8vw, 18px) 0;
+      filter: drop-shadow(0 0 15px rgba(232, 121, 249, 0.6));
+    }
+
+    .result-message {
+      font-size: clamp(1rem, 1.3vw, 1.2rem);
+      color: var(--text-main);
+      margin-bottom: clamp(20px, 2.8vw, 32px);
+      line-height: 1.5;
+      font-weight: 600;
+    }
+
+    .btn-restart {
+      background: linear-gradient(135deg, var(--neon-lime), var(--neon-emerald));
+      color: #0f172a;
+      padding: clamp(14px, 1.6vw, 18px) clamp(30px, 3.5vw, 44px);
+      font-size: clamp(1rem, 1.2vw, 1.15rem);
+      box-shadow: 0 8px 25px rgba(232, 121, 249, 0.5);
+    }
+    .btn-restart:hover {
+      transform: scale(1.06);
+      filter: brightness(1.15);
+    }
+
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(12px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes popSuccess {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+      100% { transform: scale(1.01); }
+    }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+
+    @media (max-width: 580px) {
+      .quiz-footer {
+        flex-direction: column;
+      }
+      .action-btn {
+        width: 100%;
+        text-align: center;
+      }
+      .options-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+<div class="quiz-container">
+  <div class="progress-header" id="progressHeader">
+    <div class="header-top">
+      <div class="progress-info">
+        <span id="questionCounter">Pregunta 1 de 20</span>
+        <span id="scoreCounter">Aciertos: 0</span>
+        <span class="shortcut-hint">💡 Usa las teclas [A, B, C, D] y [Enter]</span>
+      </div>
+      <div class="top-brand-logo">
+        <img src="Logo_MB.png" alt="Logo ECOEMS">
+      </div>
+    </div>
+    <div class="progress-bar-bg">
+      <div class="progress-bar-fill" id="progressBar"></div>
+    </div>
+  </div>
+
+  <div class="quiz-body" id="quizBody">
+    <span class="question-topic" id="topicBadge">Física</span>
+    <h2 class="question-text" id="questionText">Cargando reactivo...</h2>
+
+    <div class="options-grid" id="optionsContainer"></div>
+
+    <div class="feedback-panel" id="feedbackPanel">
+      <div class="feedback-title" id="feedbackTitle"></div>
+      <div id="feedbackText"></div>
+    </div>
+
+    <div class="quiz-footer">
+      <button class="action-btn btn-check" id="checkBtn" disabled>Comprobar respuesta</button>
+      <button class="action-btn btn-next" id="nextBtn">Siguiente pregunta ➔</button>
+    </div>
+  </div>
+
+  <div class="result-screen" id="resultScreen">
+    <h2 class="result-title" id="resultTitle">¡Evaluación Finalizada!</h2>
+    <div class="result-score" id="finalScore">0 / 20</div>
+    <p class="result-message" id="finalMessage">Mensaje de desempeño</p>
+    <button class="action-btn btn-restart" id="restartBtn">↻ Nuevo orden aleatorio</button>
+  </div>
+</div>
+
+<script>
+  var rawQuestions = [
+    {
+        "topic": "Ondas Electromagnéticas",
+        "question": "¿Qué propiedad distingue a las ondas electromagnéticas de las ondas sonoras?",
+        "options": [
+            "Solo se propagan en metales sólidos.",
+            "Pueden viajar en el vacío sin medio material.",
+            "El sonido viaja a $3 \\times 10^8\\text{ m/s}$ en el aire.",
+            "Las ondas electromagnéticas no transportan energía."
+        ],
+        "answer": 1,
+        "explanation": "Las ondas electromagnéticas están formadas por campos eléctricos y magnéticos oscilantes que no requieren un medio material para propagarse, a diferencia del sonido."
+    },
+    {
+        "topic": "Radiación Ultravioleta",
+        "question": "¿Qué tipo de radiación electromagnética se emplea para esterilizar instrumental quirúrgico y purificar agua potable debido a su capacidad para destruir microorganismos?",
+        "options": [
+            "Ondas de radio",
+            "Microondas",
+            "Radiación ultravioleta (UV)",
+            "Luz infrarroja"
+        ],
+        "answer": 2,
+        "explanation": "La radiación ultravioleta posee suficiente energía para alterar el material genético de bacterias y virus, inactivándolos eficazmente."
+    },
+    {
+        "topic": "Espectro Electromagnético",
+        "question": "¿Cuál de las siguientes secuencias ordena las bandas del espectro electromagnético de mayor a menor longitud de onda?",
+        "options": [
+            "Rayos gamma, luz visible, infrarrojo, radio.",
+            "Luz ultravioleta, rayos X, microondas, radio.",
+            "Infrarrojo, luz visible, radio, rayos X.",
+            "Ondas de radio, microondas, infrarrojo, luz visible."
+        ],
+        "answer": 3,
+        "explanation": "Las ondas de radio tienen las longitudes de onda más largas, seguidas por las microondas, el infrarrojo y la luz visible."
+    },
+    {
+        "topic": "Rayos Gamma",
+        "question": "En un hospital se requiere destruir células tumorales localizadas en un tejido profundo utilizando radiación de muy alta frecuencia y energía. ¿Qué banda del espectro se utiliza en la radioterapia?",
+        "options": [
+            "Rayos gamma ($\\gamma$)",
+            "Ondas de radio FM",
+            "Radiación infrarroja",
+            "Microondas"
+        ],
+        "answer": 0,
+        "explanation": "Los rayos gamma ocupan el extremo de mayor frecuencia y energía del espectro electromagnético, lo que permite su uso focalizado en radioterapia."
+    },
+    {
+        "topic": "Horno de Microondas",
+        "question": "¿Cómo calienta los alimentos un horno de microondas doméstico?",
+        "options": [
+            "Mediante radiación ionizante que rompe núcleos.",
+            "Haciendo oscilar las moléculas de agua por fricción.",
+            "Proyectando rayos X que atraviesan el plato.",
+            "Conduciendo corriente directa a través del aire."
+        ],
+        "answer": 1,
+        "explanation": "Las microondas transfieren energía a las moléculas polares de agua, aumentando su agitación térmica."
+    },
+    {
+        "topic": "Telecomunicaciones",
+        "question": "¿Qué banda del espectro electromagnético permite el funcionamiento de los sistemas de telefonía celular y comunicación satelital?",
+        "options": [
+            "Rayos X",
+            "Rayos gamma",
+            "Microondas y ondas de radio",
+            "Ultravioleta lejano"
+        ],
+        "answer": 2,
+        "explanation": "Las telecomunicaciones inalámbricas utilizan ondas de radio y microondas porque atraviesan la atmósfera y transportan información modulada a grandes distancias."
+    },
+    {
+        "topic": "Infrarrojo vs Ultravioleta",
+        "question": "Si comparamos la radiación infrarroja con la radiación ultravioleta, ¿cuál afirmación es correcta?",
+        "options": [
+            "La radiación ultravioleta tiene mayor frecuencia y energía.",
+            "La radiación infrarroja tiene mayor frecuencia que la UV.",
+            "Ambas tienen exactamente la misma longitud de onda.",
+            "La radiación infrarroja viaja más lento en el vacío."
+        ],
+        "answer": 0,
+        "explanation": "En el espectro, el ultravioleta se ubica por encima del visible en frecuencia y energía, mientras que el infrarrojo se ubica por debajo."
+    },
+    {
+        "topic": "Dispersión de la Luz",
+        "question": "¿Por qué el cielo despejado se observa de color azul durante el día?",
+        "options": [
+            "El Sol emite únicamente luz azul al mediodía.",
+            "El espacio exterior refleja el color de los océanos.",
+            "La refracción en las nubes elimina otros colores.",
+            "La atmósfera dispersa más las ondas cortas (azul)."
+        ],
+        "answer": 3,
+        "explanation": "Las moléculas de nitrógeno y oxígeno atmosféricos dispersan mucho más la luz de longitud de onda corta (azul) en todas direcciones."
+    },
+    {
+        "topic": "Velocidad en un Medio",
+        "question": "Si la luz viaja en el vacío a $c = 3 \\times 10^8\\text{ m/s}$ y entra en un vidrio cuyo índice de refracción es $n = 1.5$, ¿cuál es la velocidad de la luz dentro del vidrio?",
+        "options": [
+            "$4.5 \\times 10^8\\text{ m/s}$",
+            "$2.0 \\times 10^8\\text{ m/s}$",
+            "$1.5 \\times 10^8\\text{ m/s}$",
+            "$3.0 \\times 10^8\\text{ m/s}$"
+        ],
+        "answer": 1,
+        "explanation": "De $n = \\frac{c}{v}$ se despeja $v = \\frac{c}{n} = \\frac{3 \\times 10^8}{1.5} = 2.0 \\times 10^8\\text{ m/s}$."
+    },
+    {
+        "topic": "Descomposición en Prisma",
+        "question": "Cuando la luz blanca se descompone al atravesar un prisma de vidrio, ¿qué color sufre la menor desviación respecto a la dirección del rayo incidente?",
+        "options": [
+            "Violeta",
+            "Azul",
+            "Verde",
+            "Rojo"
+        ],
+        "answer": 3,
+        "explanation": "La luz roja tiene la mayor longitud de onda del espectro visible, por lo que experimenta un índice de refracción menor en el vidrio y se desvía menos."
+    },
+    {
+        "topic": "Refracción Aire-Agua",
+        "question": "¿Qué ocurre con la dirección de un rayo de luz cuando pasa oblicuamente del aire al agua?",
+        "options": [
+            "Se desvía acercándose a la normal al disminuir su rapidez.",
+            "Continúa en línea recta sin cambiar de rapidez.",
+            "Se refleja completamente sin penetrar en el agua.",
+            "Aumenta su rapidez al doble."
+        ],
+        "answer": 0,
+        "explanation": "Al pasar de un medio menos denso ópticamente (aire) a uno más denso (agua), la luz reduce su velocidad y se refracta acercándose a la normal."
+    },
+    {
+        "topic": "Luz Monocromática",
+        "question": "¿Qué caracteriza a una fuente de luz monocromática, como un láser verde, en comparación con una lámpara de luz blanca?",
+        "options": [
+            "Contiene todas las frecuencias del espectro mezcladas.",
+            "Está formada por una sola frecuencia bien definida.",
+            "No puede refractarse en ningún medio.",
+            "Viaja más rápido que $c$ en el vacío."
+        ],
+        "answer": 1,
+        "explanation": "El término monocromático significa 'un solo color', es decir, una única frecuencia o longitud de onda bien definida."
+    },
+    {
+        "topic": "Índice de Refracción",
+        "question": "Un rayo de luz viaja en un líquido transparente con una rapidez de $v = 2.4 \\times 10^8\\text{ m/s}$. ¿Cuál es el índice de refracción ($n$) de dicho líquido?",
+        "options": [
+            "$0.80$",
+            "$1.50$",
+            "$1.25$",
+            "$2.40$"
+        ],
+        "answer": 2,
+        "explanation": "$n = \\frac{c}{v} = \\frac{3 \\times 10^8\\text{ m/s}}{2.4 \\times 10^8\\text{ m/s}} = 1.25$."
+    },
+    {
+        "topic": "Frecuencia de Onda",
+        "question": "Una onda electromagnética en el vacío tiene una longitud de onda de $\\lambda = 0.6\\text{ m}$. Considerando $c = 3 \\times 10^8\\text{ m/s}$, ¿cuál es su frecuencia ($f$)?",
+        "options": [
+            "$5 \\times 10^8\\text{ Hz}$",
+            "$1.8 \\times 10^8\\text{ Hz}$",
+            "$2 \\times 10^8\\text{ Hz}$",
+            "$5 \\times 10^7\\text{ Hz}$"
+        ],
+        "answer": 0,
+        "explanation": "$f = \\frac{c}{\\lambda} = \\frac{3 \\times 10^8\\text{ m/s}}{0.6\\text{ m}} = 5 \\times 10^8\\text{ Hz}$."
+    },
+    {
+        "topic": "Longitud de Onda de Radio",
+        "question": "Un transmisor emite ondas de radio con una frecuencia de $f = 6 \\times 10^7\\text{ Hz}$. ¿Cuál es la longitud de onda ($\\lambda$) de esta señal en el vacío?",
+        "options": [
+            "$0.2\\text{ m}$",
+            "$5.0\\text{ m}$",
+            "$18.0\\text{ m}$",
+            "$50.0\\text{ m}$"
+        ],
+        "answer": 1,
+        "explanation": "$\\lambda = \\frac{c}{f} = \\frac{3 \\times 10^8\\text{ m/s}}{6 \\times 10^7\\text{ Hz}} = 5.0\\text{ m}$."
+    },
+    {
+        "topic": "Relación Frecuencia-Longitud",
+        "question": "Si una onda electromagnética en el vacío duplica su frecuencia ($f_2 = 2f_1$), ¿qué ocurre con su longitud de onda ($\\lambda$)?",
+        "options": [
+            "Se duplica.",
+            "Permanece constante.",
+            "Se reduce a la mitad.",
+            "Aumenta cuatro veces."
+        ],
+        "answer": 2,
+        "explanation": "Como $c = \\lambda f$ es constante en el vacío, $\\lambda$ y $f$ son inversamente proporcionales; si $f$ se duplica, $\\lambda$ se divide entre $2$."
+    },
+    {
+        "topic": "Frecuencia de Luz Violeta",
+        "question": "Una luz violeta tiene una longitud de onda $\\lambda = 4 \\times 10^{-7}\\text{ m}$. ¿Cuál es su frecuencia en el vacío ($c = 3 \\times 10^8\\text{ m/s}$)?",
+        "options": [
+            "$1.2 \\times 10^2\\text{ Hz}$",
+            "$1.33 \\times 10^{-15}\\text{ Hz}$",
+            "$7.5 \\times 10^{12}\\text{ Hz}$",
+            "$7.5 \\times 10^{14}\\text{ Hz}$"
+        ],
+        "answer": 3,
+        "explanation": "$f = \\frac{3 \\times 10^8}{4 \\times 10^{-7}} = 0.75 \\times 10^{15}\\text{ Hz} = 7.5 \\times 10^{14}\\text{ Hz}$."
+    },
+    {
+        "topic": "Energía y Frecuencia",
+        "question": "¿Qué relación existe entre la frecuencia de una radiación electromagnética y la energía que transporta?",
+        "options": [
+            "A mayor frecuencia, mayor energía transportada.",
+            "A mayor frecuencia, menor energía transportada.",
+            "La energía es independiente de la frecuencia.",
+            "Solo las ondas de baja frecuencia tienen energía."
+        ],
+        "answer": 0,
+        "explanation": "La energía de la radiación electromagnética es directamente proporcional a su frecuencia; por ello los rayos X y gamma son mucho más energéticos que las ondas de radio."
+    },
+    {
+        "topic": "Frecuencia de Radar",
+        "question": "Una señal de radar opera con una longitud de onda de $\\lambda = 0.03\\text{ m}$ en el vacío. ¿Cuál es la frecuencia de operación del radar?",
+        "options": [
+            "$9 \\times 10^6\\text{ Hz}$",
+            "$1 \\times 10^8\\text{ Hz}$",
+            "$1 \\times 10^{10}\\text{ Hz}$",
+            "$3 \\times 10^{10}\\text{ Hz}$"
+        ],
+        "answer": 2,
+        "explanation": "$f = \\frac{c}{\\lambda} = \\frac{3 \\times 10^8\\text{ m/s}}{0.03\\text{ m}} = 1 \\times 10^{10}\\text{ Hz}$."
+    },
+    {
+        "topic": "Comparación de Longitudes",
+        "question": "Si una fuente luminosa emite radiación A con frecuencia $f_A = 3 \\times 10^{14}\\text{ Hz}$ y otra emite radiación B con frecuencia $f_B = 9 \\times 10^{14}\\text{ Hz}$, ¿cómo se comparan sus longitudes de onda en el vacío?",
+        "options": [
+            "$\\lambda_B$ es el triple de $\\lambda_A$.",
+            "Ambas tienen la misma longitud de onda.",
+            "$\\lambda_B$ es nueve veces menor que $\\lambda_A$.",
+            "$\\lambda_B$ es la tercera parte de $\\lambda_A$."
+        ],
+        "answer": 3,
+        "explanation": "Al ser $f_B = 3 f_A$ y mantenerse constante la velocidad $c$, la longitud de onda $\\lambda_B$ resulta ser $\\frac{1}{3}$ de $\\lambda_A$."
+    }
+];
+
+  var questions = [];
+  var currentQuestionIndex = 0;
+  var selectedOptionIndex = null;
+  var score = 0;
+
+  var prefixes = ["A", "B", "C", "D"];
+
+  var questionCounter = document.getElementById("questionCounter");
+  var scoreCounter = document.getElementById("scoreCounter");
+  var progressBar = document.getElementById("progressBar");
+  var topicBadge = document.getElementById("topicBadge");
+  var questionText = document.getElementById("questionText");
+  var optionsContainer = document.getElementById("optionsContainer");
+  var feedbackPanel = document.getElementById("feedbackPanel");
+  var feedbackTitle = document.getElementById("feedbackTitle");
+  var feedbackText = document.getElementById("feedbackText");
+  var checkBtn = document.getElementById("checkBtn");
+  var nextBtn = document.getElementById("nextBtn");
+  var quizBody = document.getElementById("quizBody");
+  var progressHeader = document.getElementById("progressHeader");
+  var resultScreen = document.getElementById("resultScreen");
+  var finalScore = document.getElementById("finalScore");
+  var finalMessage = document.getElementById("finalMessage");
+  var resultTitle = document.getElementById("resultTitle");
+  var restartBtn = document.getElementById("restartBtn");
+
+  function renderMath(elements) {
+    if (window.MathJax && window.MathJax.typesetPromise) {
+      window.MathJax.typesetPromise(elements).catch(function(err) { console.log(err); });
+    }
+  }
+
+  function shuffleArray(array) {
+    var shuffled = array.slice();
+    for (var i = shuffled.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var temp = shuffled[i];
+      shuffled[i] = shuffled[j];
+      shuffled[j] = temp;
+    }
+    return shuffled;
+  }
+
+  function initQuiz() {
+    questions = shuffleArray(rawQuestions);
+    currentQuestionIndex = 0;
+    score = 0;
+    resultScreen.style.display = "none";
+    progressHeader.style.display = "flex";
+    quizBody.style.display = "flex";
+    loadQuestion();
+  }
+
+  function loadQuestion() {
+    selectedOptionIndex = null;
+    checkBtn.disabled = true;
+    checkBtn.style.display = "inline-block";
+    nextBtn.style.display = "none";
+    feedbackPanel.style.display = "none";
+    feedbackPanel.className = "feedback-panel";
+
+    var q = questions[currentQuestionIndex];
+
+    questionCounter.textContent = "Pregunta " + (currentQuestionIndex + 1) + " de " + questions.length;
+    scoreCounter.textContent = "Aciertos: " + score;
+    progressBar.style.width = (((currentQuestionIndex + 1) / questions.length) * 100) + "%";
+
+    topicBadge.textContent = q.topic;
+    questionText.innerHTML = (currentQuestionIndex + 1) + ". " + q.question;
+
+    optionsContainer.innerHTML = "";
+    q.options.forEach(function(optText, index) {
+      var btn = document.createElement("button");
+      btn.className = "option-btn";
+      btn.innerHTML = '<span class="option-prefix">' + prefixes[index] + '</span> <span>' + optText + '</span>';
+      btn.addEventListener("click", function() { selectOption(index); });
+      optionsContainer.appendChild(btn);
+    });
+
+    renderMath([questionText, optionsContainer]);
+  }
+
+  function selectOption(index) {
+    if (checkBtn.style.display === "none") return;
+    selectedOptionIndex = index;
+    var allOptions = optionsContainer.querySelectorAll(".option-btn");
+    allOptions.forEach(function(btn, idx) {
+      if (idx === index) {
+        btn.classList.add("selected");
+      } else {
+        btn.classList.remove("selected");
+      }
+    });
+    checkBtn.disabled = false;
+  }
+
+  function checkAnswer() {
+    if (selectedOptionIndex === null) return;
+    var q = questions[currentQuestionIndex];
+    var allOptions = optionsContainer.querySelectorAll(".option-btn");
+
+    allOptions.forEach(function(btn) { btn.disabled = true; });
+    checkBtn.style.display = "none";
+    nextBtn.style.display = "inline-block";
+
+    var isCorrect = (selectedOptionIndex === q.answer);
+
+    if (isCorrect) {
+      score++;
+      scoreCounter.textContent = "Aciertos: " + score;
+      allOptions[selectedOptionIndex].classList.remove("selected");
+      allOptions[selectedOptionIndex].classList.add("correct");
+
+      feedbackPanel.className = "feedback-panel success";
+      feedbackTitle.innerHTML = "🧠 ¡Excelente! Respuesta correcta";
+      feedbackText.innerHTML = q.explanation;
+    } else {
+      allOptions[selectedOptionIndex].classList.remove("selected");
+      allOptions[selectedOptionIndex].classList.add("incorrect");
+      allOptions[q.answer].classList.add("correct");
+
+      feedbackPanel.className = "feedback-panel error";
+      feedbackTitle.innerHTML = "💡 Razonamiento lógico:";
+      feedbackText.innerHTML = "<strong>Solución:</strong> " + q.explanation;
+    }
+
+    feedbackPanel.style.display = "block";
+    renderMath([feedbackPanel]);
+    nextBtn.focus();
+  }
+
+  function nextQuestion() {
+    currentQuestionIndex++;
+    if (currentQuestionIndex < questions.length) {
+      loadQuestion();
+    } else {
+      showResults();
+    }
+  }
+
+  function showResults() {
+    quizBody.style.display = "none";
+    progressHeader.style.display = "none";
+    resultScreen.style.display = "block";
+
+    finalScore.textContent = score + " / " + questions.length;
+
+    var msg = "";
+    if (score === 20) {
+      resultTitle.textContent = "🎯 ¡Dominio Absoluto en Óptica y Radiación!";
+      msg = "¡Súper bien! Resolviste correctamente los 20 reactivos. Dominas el espectro electromagnético, la refracción y los cálculos de frecuencia y longitud de onda.";
+    } else if (score >= 16) {
+      resultTitle.textContent = "🌟 ¡Excelente Desempeño!";
+      msg = "Tienes una excelente base en física ondulatoria y óptica. Repasa el índice de refracción para alcanzar la perfección.";
+    } else if (score >= 11) {
+      resultTitle.textContent = "👍 ¡Buen Esfuerzo!";
+      msg = "Vas por buen camino. Te sugerimos practicar más los despejes con la velocidad de la luz y el orden del espectro electromagnético.";
+    } else {
+      resultTitle.textContent = "💪 ¡A Seguir Entrenando la Mente!";
+      msg = "¡No te desanimes! Refuerza la relación entre frecuencia, longitud de onda y energía para volver a intentarlo.";
+    }
+    finalMessage.textContent = msg;
+  }
+
+  checkBtn.addEventListener("click", checkAnswer);
+  nextBtn.addEventListener("click", nextQuestion);
+  restartBtn.addEventListener("click", initQuiz);
+
+  document.addEventListener("keydown", function(e) {
+    if (resultScreen.style.display === "block") {
+      if (e.key === "Enter") initQuiz();
+      return;
+    }
+
+    var key = e.key.toUpperCase();
+    if (["A", "1"].indexOf(key) !== -1) selectOption(0);
+    else if (["B", "2"].indexOf(key) !== -1) selectOption(1);
+    else if (["C", "3"].indexOf(key) !== -1) selectOption(2);
+    else if (["D", "4"].indexOf(key) !== -1) selectOption(3);
+    else if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      if (checkBtn.style.display !== "none" && !checkBtn.disabled) {
+        checkAnswer();
+      } else if (nextBtn.style.display !== "none") {
+        nextQuestion();
+      }
+    }
+  });
+
+  window.addEventListener("DOMContentLoaded", initQuiz);
+</script>
+
+</body>
+</html>
